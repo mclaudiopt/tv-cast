@@ -1,6 +1,6 @@
 # Cast (Vetro Shard for Samsung TVs)
 
-Standalone project, moved here from the Notification Center repository. Goal: send **one notification to every Samsung TV on the home network**
+Standalone project, split from the Notification Center repository (github.com/mclaudiopt/tv-notification-center). Goal: send **one notification to every Samsung TV on the home network**
 (or a group, or one TV) through each TV's Notification Center, which shows the native Samsung banner over the running app.
 
 ## What exists (v0.1.0)
@@ -26,7 +26,8 @@ Find TVs found three Samsung devices (the TV itself and two Smart Monitors); Cas
 
 ## Related projects (separate repositories)
 - **Notification Center** (the banner Shard + companion app): github.com/mclaudiopt/tv-notification-center, PR to the Vetro catalog: github.com/andrearicci93/vetro-plugins/pull/20.
-- **Match alerts** (football goal banners): same repository for now, to be split out.
+- This project (Cast): github.com/mclaudiopt/tv-cast.
+- **Match alerts** (football goal banners): github.com/mclaudiopt/tv-match-alerts.
 - Vetro itself: github.com/andrearicci93/vetro. Samsung TV know-how: see the user-level Claude skill `samsung-tizen-tv`.
 
 No personal data (IP addresses, keys) belongs in this repository.
