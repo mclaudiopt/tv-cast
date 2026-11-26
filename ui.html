@@ -59,7 +59,7 @@ li .who { flex: 1; min-width: 160px; } li small { color: var(--dim); display: bl
     <input type="text" id="message" maxlength="200" data-p="ph_msg">
     <div class="row" style="margin-bottom:8px">
       <select id="level"><option value="info">Info</option><option value="ok">OK</option><option value="warn">Warning</option><option value="alert">Alert</option></select>
-      <select id="mode"><option value="banner" data-t="m_banner">Samsung banner</option><option value="full" data-t="m_full">Full screen</option><option value="both" data-t="m_both">Both</option></select>
+      <select id="mode"><option value="" data-t="m_default">Notification Center default</option><option value="overlay" data-t="m_overlay">Bottom toast</option><option value="banner" data-t="m_banner">Samsung banner</option><option value="full" data-t="m_full">Full screen</option><option value="both" data-t="m_both">Both</option></select>
     </div>
     <div class="dur"><span data-t="secs">Show for (s)</span><input type="range" id="secs" min="1" max="60" value="8"><b id="secsv">8 s</b></div>
     <select id="target"></select>
@@ -91,13 +91,13 @@ li .who { flex: 1; min-width: 160px; } li small { color: var(--dim); display: bl
   var T = {
     en: { title: "Cast", send: "Send to TVs", cast: "Cast", secs: "Show for (s)", tvs: "My TVs", add: "Add", find: "Find Samsung TVs on the network", scan: "Find TVs",
       scannote: "Scans your home network once, only when you press the button (10-20 s).", recent: "Activity", ph_title: "Title (optional)", ph_msg: "Message", ph_name: "Name", ph_host: "Address (192.168.x.x)", ph_group: "Group",
-      m_banner: "Samsung banner", m_full: "Full screen", m_both: "Both", all: "All my TVs", group: "Group: ", none: "No TVs yet. Add one or press Find TVs.", test: "Test", remove: "Remove", pair: "Pair",
+      m_default: "Notification Center default", m_overlay: "Bottom toast", m_banner: "Samsung banner", m_full: "Full screen", m_both: "Both", all: "All my TVs", group: "Group: ", none: "No TVs yet. Add one or press Find TVs.", test: "Test", remove: "Remove", pair: "Pair",
       confirm: "Confirm", code: "6-digit code on the TV", paired: "paired", unpaired: "no key", ready: "Notification Center ready", noapp: "no Notification Center yet", self: "this TV",
       sent: "Delivered", failed: "Failed", saved: "Saved.", scanning: "Scanning...", nofound: "No Samsung TV found.", noactivity: "Nothing yet.", needmsg: "Write a message first.",
       pairasked: "Look at that TV: it shows a 6-digit code. Type it below.", added: "Added.", retry: "will retry", needapp: "Needs the Notification Center app and Shard on that TV to show banners." },
     pt: { title: "Cast", send: "Enviar para as TVs", cast: "Enviar", secs: "Mostrar durante (s)", tvs: "As minhas TVs", add: "Adicionar", find: "Procurar TVs Samsung na rede", scan: "Procurar TVs",
       scannote: "Percorre a rede de casa uma vez, s\u00F3 quando carregas no bot\u00E3o (10-20 s).", recent: "Atividade", ph_title: "T\u00EDtulo (opcional)", ph_msg: "Mensagem", ph_name: "Nome", ph_host: "Endere\u00E7o (192.168.x.x)", ph_group: "Grupo",
-      m_banner: "Aviso Samsung", m_full: "Ecr\u00E3 inteiro", m_both: "Ambos", all: "Todas as minhas TVs", group: "Grupo: ", none: "Ainda sem TVs. Adiciona uma ou carrega em Procurar TVs.", test: "Teste", remove: "Remover", pair: "Emparelhar",
+      m_default: "Predefini\u00E7\u00E3o do Notification Center", m_overlay: "Barra em baixo", m_banner: "Aviso Samsung", m_full: "Ecr\u00E3 inteiro", m_both: "Ambos", all: "Todas as minhas TVs", group: "Grupo: ", none: "Ainda sem TVs. Adiciona uma ou carrega em Procurar TVs.", test: "Teste", remove: "Remover", pair: "Emparelhar",
       confirm: "Confirmar", code: "C\u00F3digo de 6 d\u00EDgitos na TV", paired: "emparelhada", unpaired: "sem chave", ready: "Notification Center pronto", noapp: "ainda sem Notification Center", self: "esta TV",
       sent: "Entregue", failed: "Falhou", saved: "Guardado.", scanning: "A procurar...", nofound: "Nenhuma TV Samsung encontrada.", noactivity: "Ainda nada.", needmsg: "Escreve primeiro uma mensagem.",
       pairasked: "V\u00EA essa TV: mostra um c\u00F3digo de 6 d\u00EDgitos. Escreve-o abaixo.", added: "Adicionada.", retry: "vai tentar de novo", needapp: "Precisa da app e do Shard Notification Center nessa TV para mostrar avisos." }
@@ -157,7 +157,7 @@ li .who { flex: 1; min-width: 160px; } li small { color: var(--dim); display: bl
     if (t.indexOf("g:") === 0) { body.group = t.slice(2); } else if (t.indexOf("t:") === 0) { body.tvIds = [t.slice(2)]; }
     say("result", "");
     act(this, api("cast", body).then(function (r) {
-      $("results").innerHTML = r.results.map(function (x) { return "<li><div class=\"who\"><b>" + esc(x.name) + "</b></div><span class=\"tag " + (x.ok ? "good" : "bad") + "\">" + esc(x.ok ? tr("sent") : tr("failed") + (x.error ? ": " + x.error : "") + " (" + tr("retry") + ")") + "</span></li>"; }).join("");
+      $("results").innerHTML = r.results.map(function (x) { return "<li><div class=\"who\"><b>" + esc(x.name) + "</b></div><span class=\"tag " + (x.ok ? "good" : "bad") + "\">" + esc(x.ok ? tr("sent") + (x.status === "suppressed" || x.status === "merged" ? " (" + x.status + ")" : "") : tr("failed") + (x.error ? ": " + x.error : "") + " (" + tr("retry") + ")") + "</span></li>"; }).join("");
       $("message").value = ""; refresh();
     }), "result");
   });

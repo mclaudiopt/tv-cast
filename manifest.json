@@ -2,7 +2,7 @@
   "id": "cast",
   "apiVersion": 1,
   "name": "Cast",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Sends one notification to every TV on your network (or a group of them) through each TV's Notification Center.",
   "author": "mclaudiopt",
   "permissions": [],

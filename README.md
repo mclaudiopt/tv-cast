@@ -34,3 +34,7 @@ on the hub; the panel never shows a key back.
 
 Samsung Q70C (Tizen 9.0), Vetro 0.7.0, pairing off: Find TVs found three Samsung devices on the network; Cast delivered to this TV listed twice (loopback and LAN address).
 **Not tested:** casting to a second TV with Notification Center, and the pairing flow (Pair / Confirm).
+
+## 0.1.1 (2026-11-26)
+
+Cast passes every notify field of the Notification Center (source, category, sound, volume, priority, pictures, theme, ttl, replace, overlay), applies each TV default when nothing is chosen, retries only what can succeed later and reports `suppressed` / `merged`. Not installed on a TV yet.

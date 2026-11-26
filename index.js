@@ -11,7 +11,7 @@ var os = require('os');
 
 var PORT = 8099, NOTIFY = '/plugins/notification-center/api/notify', LANG = '/plugins/notification-center/api/lang';
 var MAX_BODY = 8192, MAX_TVS = 20, MAX_LOG = 40, RETRY_MS = [10000, 30000, 60000];
-var LEVELS = { info: 1, ok: 1, warn: 1, alert: 1 }, MODES = { banner: 1, full: 1, both: 1 };
+var LEVELS = { info: 1, ok: 1, warn: 1, alert: 1 }, MODES = { banner: 1, full: 1, both: 1, overlay: 1 };
 
 module.exports = function (ctx) {
     var log = [], pending = [], scanning = false, seq = 0;
@@ -59,52 +59,83 @@ module.exports = function (ctx) {
             });
             rq.on('error', function (e) { end(String(e && e.code || e && e.message || e)); });
             rq.on('timeout', function () { rq.destroy(); end('timeout'); });
+            rq.setTimeout(5000);   // the `timeout` option does nothing on the old Node of some TVs
             if (data) { rq.write(data); }
             rq.end();
         } catch (e) { end('request failed'); }
     }
 
+    // cb(error, status, again). Only what can succeed later is tried again: a network error, a 429, a 5xx or an answer "failed".
+    // again: 0 = do not, -1 = after the next wait of RETRY_MS, else the milliseconds the hub asked for.
+    // "suppressed" (quiet hours) and "merged" are accepted: they are reported, not sent again.
     function send(tv, msg, cb) {
         call(tv, 'POST', NOTIFY, msg, function (err, j, code) {
-            if (err) { return cb(err); }
-            if (code === 401) { return cb('needs pairing (401)'); }
-            if (code !== 200 || !j || !j.ok) { return cb('http ' + code + (j && j.error ? ': ' + j.error : '')); }
-            cb(null);
+            if (err) { return cb(err, '', -1); }
+            if (code === 401) { return cb('needs pairing (401)', '', 0); }
+            if (code !== 200 || !j || !j.ok) {
+                var again = code === 429 ? (j && j.retryAfter > 0 ? Math.min(j.retryAfter, 300) * 1000 : -1) : (code >= 500 ? -1 : 0);
+                return cb('http ' + code + (j && j.error ? ': ' + j.error : ''), '', again);
+            }
+            var status = clean(j.status, 16) || 'queued';
+            if (status === 'failed') { return cb('failed' + (j.reason ? ': ' + clean(j.reason, 80) : ''), status, -1); }
+            cb(null, status, 0);
         });
     }
-    // Fan out to the chosen TVs; a TV that fails is retried a few times, then dropped.
+    // Fan out to the chosen TVs; a TV that can still take it is retried a few times, then dropped.
     function fanOut(targets, msg, cb) {
-        var results = [], left = targets.length;
+        var results = [], left = targets.length, born = Date.now();
         if (!left) { return cb(results); }
         targets.forEach(function (tv) {
-            send(tv, msg, function (err) {
+            send(tv, msg, function (err, status, again) {
                 var r = { id: tv.id, name: tv.name, ok: !err };
-                if (err) { r.error = err; r.retry = true; queueRetry(tv, msg, 0); }
-                addLog(err ? 'fail' : 'sent', tv.name + (err ? ': ' + err + ' (will retry)' : ': delivered'));
+                if (status) { r.status = status; }
+                if (err) { r.error = err; if (again) { r.retry = true; } }
+                addLog(err ? 'fail' : 'sent', tv.name + (err ? ': ' + err + (again ? ' (will retry)' : '') : ': ' + status));
+                if (again) { queueRetry(tv, msg, 0, again, born); }
                 results.push(r);
                 left -= 1;
                 if (!left) { cb(results); }
             });
         });
     }
-    function queueRetry(tv, msg, n) {
+    function queueRetry(tv, msg, n, again, born) {
         if (n >= RETRY_MS.length) { addLog('expired', tv.name + ': gave up'); return; }
+        var wait = again > 0 ? again : RETRY_MS[n];
+        // A notification with a time to live is not sent after it.
+        if (msg.ttl && Date.now() + wait - born >= msg.ttl * 1000) { addLog('expired', tv.name + ': too late to send'); return; }
         var t = setTimeout(function () {
             pending = pending.filter(function (x) { return x !== t; });
             var cur = findTv(tv.id);
             if (!cur) { return; }
-            send(cur, msg, function (err) {
-                if (!err) { addLog('sent', cur.name + ': delivered after retry'); } else { queueRetry(cur, msg, n + 1); }
+            send(cur, msg, function (err, status, next) {
+                if (!err) { addLog('sent', cur.name + ': ' + status + ' after retry'); }
+                else if (next) { queueRetry(cur, msg, n + 1, next, born); }
+                else { addLog('fail', cur.name + ': ' + err); }
             });
-        }, RETRY_MS[n]);
+        }, wait);
         pending.push(t);
     }
 
+    // The fields of the Notification Center's notify. What the sender leaves out is left out, so that each TV applies its own defaults.
     function normalise(b) {
-        var m = { message: clean(b.message, 200), title: clean(b.title, 40), level: LEVELS[b.level] ? b.level : 'info', mode: MODES[b.mode] ? b.mode : 'banner' };
-        if (b.icon) { m.icon = clean(b.icon, 8); }
-        var d = parseInt(b.duration, 10);
-        if (d >= 1) { m.duration = d > 60 ? 60 : d; }
+        var m = { message: clean(b.message, 200), title: clean(b.title, 40), level: LEVELS[b.level] ? b.level : 'info', source: 'cast' };
+        function word(k, max, re) { var v = clean(b[k], max); if (v && (!re || re.test(v))) { m[k] = v; } }
+        function number(k, min, max) { var v = parseInt(b[k], 10); if (v >= min) { m[k] = v > max ? max : v; } }
+        if (MODES[b.mode]) { m.mode = b.mode; }
+        word('source', 32, /^[a-z0-9._-]+$/);
+        word('category', 24, /^[a-z0-9_-]+$/);
+        word('sound', 24, /^[a-z0-9-]+$/);
+        word('theme', 24, /^[a-z0-9-]+$/);
+        word('image', 290, /^https?:\/\//);
+        word('wallpaper', 290, /^https?:\/\//);
+        word('app', 64, /^[A-Za-z0-9._-]+$/);
+        word('replace', 40);
+        word('icon', 16);
+        if (b.priority === 'high') { m.priority = 'high'; }
+        if (b.group === false) { m.group = false; }
+        number('volume', 10, 100);
+        number('duration', 1, 60);
+        number('ttl', 1, 3600);
         return m;
     }
 
@@ -261,7 +292,7 @@ module.exports = function (ctx) {
                 var all = tvs(), targets;
                 if (sub === 'test') { targets = all.filter(function (t) { return t.id === b.id; }); }
                 else if (Array.isArray(b.tvIds) && b.tvIds.length) { targets = all.filter(function (t) { return b.tvIds.indexOf(t.id) >= 0; }); }
-                else if (b.group) { targets = all.filter(function (t) { return t.group === clean(b.group, 24); }); }
+                else if (typeof b.group === 'string' && b.group) { targets = all.filter(function (t) { return t.group === clean(b.group, 24); }); }
                 else { targets = all; }
                 if (!targets.length) { return sendJson(res, 400, { error: 'no TV to send to' }); }
                 addLog('cast', msg.title + ' ' + msg.message + ' -> ' + targets.length + ' TV(s)');
