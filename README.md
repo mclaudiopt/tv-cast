@@ -1,5 +1,9 @@
 # Cast
 
+**Support the project:** if this is useful to you, you can support its author at https://ko-fi.com/L5S82BTAEM
+
+[![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/L5S82BTAEM)
+
 Sends **one notification to every TV on your network** (or to a group, or to one), through each TV's
 [Notification Center](https://github.com/mclaudiopt/tv-notification-center). One hub TV keeps the list; the other TVs only need Notification Center.
 
